@@ -1,0 +1,95 @@
+/* src/Styles/Footer.css - Professional Layout with Navy Blue Accents (Matching Header Theme) */
+
+/* Base Styles */
+.footer-container {
+  background-color: #ffffff; /* White background to match header */
+  color: #4b5563; /* Gray text for consistency */
+  padding: 1.5rem 1rem 0.5rem; /* Reduced padding to decrease height */
+  font-family: "Inter", sans-serif;
+  border-top: 1px solid rgba(0, 0, 0, 0.1); /* Subtle border like header */
+}
+
+.footer-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem; /* Reduced gap */
+  margin-bottom: 1rem; /* Reduced margin-bottom */
+}
+
+.footer-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.company-info h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem; /* Slightly reduced margin */
+  color: #1e3a8a; /* Navy blue to match header logo */
+}
+
+.company-info p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #4b5563; /* Gray text */
+}
+
+h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem; /* Slightly reduced margin */
+  color: #1e3a8a; /* Navy blue headings */
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+ul li {
+  margin-bottom: 0.5rem; /* Reduced margin */
+}
+
+ul li a {
+  color: #4b5563; /* Gray links to match header */
+  text-decoration: none;
+  font-size: 0.875rem;
+  transition: color 0.2s;
+}
+
+ul li a:hover {
+  color: #1e3a8a; /* Navy blue on hover */
+}
+
+.social-icons {
+  display: flex;
+  gap: 1rem;
+}
+
+.social-icons a {
+  color: #4b5563; /* Gray icons */
+  transition: color 0.2s;
+}
+
+.social-icons a:hover {
+  color: #1e3a8a; /* Navy blue on hover */
+}
+
+.footer-bottom {
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: center;
+  padding-top: 0.75rem; /* Slightly reduced padding */
+  border-top: 1px solid rgba(0, 0, 0, 0.1); /* Matching subtle border */
+  font-size: 0.875rem;
+  color: #4b5563; /* Gray text */
+}
+
+/* Responsive Adjustments */
+@media (max-width: 640px) {
+  .footer-content {
+    grid-template-columns: 1fr;
+  }
+}

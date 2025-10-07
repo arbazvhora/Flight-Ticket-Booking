@@ -1,0 +1,723 @@
+/* Booking.css - Professional styles for BookingPage component */
+
+/* Base styles */
+.booking-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background-color: #f4f7fa;
+  padding: 2rem;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.booking-card-wrapper {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  padding: 2rem;
+  max-width: 800px;
+  width: 100%;
+}
+
+/* Title */
+.booking-title {
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+/* Messages */
+.error-message {
+  background-color: #ffebee;
+  color: #c62828;
+  padding: 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.loading-message {
+  text-align: center;
+  font-size: 1.125rem;
+  color: #666;
+  margin: 2rem 0;
+}
+
+/* No Bookings */
+.no-bookings {
+  text-align: center;
+  padding: 2rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.no-bookings-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+}
+
+.no-bookings p {
+  font-size: 1.125rem;
+  color: #666;
+  margin-bottom: 1.5rem;
+}
+
+.btn-search-flights {
+  background-color: #007bff;
+  color: white;
+  padding: 0.75rem 1.5rem;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 500;
+  transition: background-color 0.3s ease;
+}
+
+.btn-search-flights:hover {
+  background-color: #0056b3;
+}
+
+/* Booking List */
+.booking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.booking-item {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  transition: box-shadow 0.3s ease;
+}
+
+.booking-item:hover {
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.booking-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.booking-info {
+  flex: 1;
+}
+
+.booking-pnr {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+.booking-date {
+  font-size: 1rem;
+  color: #555;
+  margin-bottom: 0.5rem;
+}
+
+.booking-status {
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  display: inline-block;
+}
+
+.status-pending {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.status-confirmed {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.status-cancelled {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+/* Actions */
+.booking-actions {
+  display: flex;
+  align-items: center;
+}
+
+.btn-payment {
+  background-color: #28a745;
+  color: white;
+  padding: 0.75rem 1.5rem;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 500;
+  transition: background-color 0.3s ease;
+}
+
+.btn-payment:hover {
+  background-color: #218838;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .booking-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .booking-actions {
+    margin-top: 1rem;
+    width: 100%;
+  }
+
+  .btn-payment {
+    width: 100%;
+    text-align: center;
+  }
+} /* Enhanced Booking Page Styles */
+
+.booking-page-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #fff5f0 0%, #fff 50%, #f0f9ff 100%);
+  padding: 40px 20px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.booking-page-header {
+  max-width: 1000px;
+  margin: 0 auto 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.booking-page-title {
+  font-size: 32px;
+  font-weight: bold;
+  color: #1f2937;
+  margin: 0;
+}
+
+.btn-search-new {
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c00);
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 12px rgba(255, 107, 0, 0.2);
+}
+
+.btn-search-new:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(255, 107, 0, 0.3);
+}
+
+.error-alert {
+  max-width: 1000px;
+  margin: 0 auto 20px;
+  padding: 16px;
+  background: #fee2e2;
+  color: #dc2626;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  font-size: 14px;
+}
+
+/* Loading State */
+.loading-wrapper {
+  text-align: center;
+  padding: 80px 20px;
+}
+
+.spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid #e5e7eb;
+  border-top: 4px solid #ff6b00;
+  border-radius: 50%;
+  margin: 0 auto 20px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-text {
+  color: #6b7280;
+  font-size: 16px;
+  margin: 0;
+}
+
+/* Empty State */
+.empty-bookings {
+  max-width: 500px;
+  margin: 80px auto;
+  text-align: center;
+  padding: 60px 40px;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.empty-icon {
+  font-size: 80px;
+  margin-bottom: 20px;
+}
+
+.empty-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: #1f2937;
+  margin: 0 0 12px 0;
+}
+
+.empty-description {
+  color: #6b7280;
+  margin: 0 0 30px 0;
+  line-height: 1.6;
+  font-size: 15px;
+}
+
+.btn-explore {
+  display: inline-block;
+  padding: 14px 32px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c00);
+  color: white;
+  text-decoration: none;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: transform 0.2s;
+  box-shadow: 0 4px 12px rgba(255, 107, 0, 0.2);
+}
+
+.btn-explore:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(255, 107, 0, 0.3);
+}
+
+/* Bookings Grid */
+.bookings-grid {
+  max-width: 1000px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Booking Card */
+.booking-card-new {
+  background: white;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s, box-shadow 0.2s;
+  border: 1px solid #e5e7eb;
+}
+
+.booking-card-new:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* Card Header */
+.booking-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pnr-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pnr-label {
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pnr-value {
+  font-size: 20px;
+  font-weight: bold;
+  color: #1f2937;
+  font-family: "Courier New", monospace;
+}
+
+.booking-date-text {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.status-badge-new {
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Flight Route Section */
+.flight-route-section {
+  margin-bottom: 24px;
+  padding: 24px;
+  background: #f9fafb;
+  border-radius: 12px;
+}
+
+.route-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 16px;
+}
+
+.city-info {
+  flex: 1;
+  text-align: center;
+  min-width: 100px;
+}
+
+.city-name-large {
+  font-size: 24px;
+  font-weight: bold;
+  color: #1f2937;
+  margin-bottom: 8px;
+}
+
+.time-large {
+  font-size: 18px;
+  color: #374151;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.date-small {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.flight-path-visual {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  min-width: 120px;
+}
+
+.plane-icon {
+  font-size: 24px;
+  z-index: 1;
+}
+
+.path-line {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(to right, #e5e7eb, #9ca3af, #e5e7eb);
+}
+
+.duration-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+  white-space: nowrap;
+}
+
+.flight-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.flight-number-badge {
+  font-weight: 700;
+  color: #ff6b00;
+  background: #fff5f0;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.separator-dot {
+  color: #d1d5db;
+}
+
+.airline-text {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+/* Booking Summary */
+.booking-summary {
+  display: flex;
+  justify-content: space-around;
+  padding: 20px;
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border-radius: 12px;
+  margin-bottom: 20px;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.summary-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.summary-label {
+  font-size: 12px;
+  color: #92400e;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.summary-number {
+  font-size: 24px;
+  font-weight: bold;
+  color: #1f2937;
+}
+
+.summary-price {
+  font-size: 28px;
+  font-weight: bold;
+  color: #ff6b00;
+}
+
+/* Passenger Details */
+.expand-toggle {
+  width: 100%;
+  padding: 12px;
+  background: transparent;
+  border: 2px dashed #e5e7eb;
+  border-radius: 8px;
+  color: #6b7280;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.expand-toggle:hover {
+  background: #f9fafb;
+  border-color: #d1d5db;
+  color: #374151;
+}
+
+.passenger-list {
+  margin-bottom: 20px;
+  padding: 16px;
+  background: #f9fafb;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.passenger-item {
+  padding: 16px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.passenger-name-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.passenger-avatar {
+  font-size: 20px;
+}
+
+.passenger-full-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.passenger-details-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.detail-chip {
+  font-size: 13px;
+  color: #6b7280;
+  background: #f3f4f6;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.seat-chip {
+  background: #fff5f0;
+  color: #ff6b00;
+  font-weight: 600;
+}
+
+/* Action Buttons */
+.booking-actions-new {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-complete-payment {
+  flex: 1;
+  padding: 14px 24px;
+  background: linear-gradient(135deg, #ff6b00, #ff8c00);
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+  border: none;
+  cursor: pointer;
+  font-size: 15px;
+  box-shadow: 0 4px 12px rgba(255, 107, 0, 0.2);
+  display: block;
+}
+
+.btn-complete-payment:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(255, 107, 0, 0.3);
+}
+
+.btn-download-ticket {
+  flex: 1;
+  padding: 14px 24px;
+  background: #10b981;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  font-size: 15px;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+}
+
+.btn-download-ticket:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.3);
+  background: #059669;
+}
+
+.btn-cancel-booking {
+  flex: 1;
+  padding: 14px 24px;
+  background: white;
+  color: #ef4444;
+  border: 2px solid #ef4444;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 15px;
+}
+
+.btn-cancel-booking:hover {
+  background: #ef4444;
+  color: white;
+  transform: translateY(-2px);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .booking-page-container {
+    padding: 20px 12px;
+  }
+
+  .booking-page-title {
+    font-size: 24px;
+  }
+
+  .booking-card-new {
+    padding: 20px;
+  }
+
+  .route-display {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .flight-path-visual {
+    width: 100%;
+    flex-direction: row;
+  }
+
+  .path-line {
+    height: 100%;
+    width: 2px;
+  }
+
+  .city-name-large {
+    font-size: 20px;
+  }
+
+  .time-large {
+    font-size: 16px;
+  }
+
+  .booking-summary {
+    flex-direction: column;
+  }
+
+  .booking-actions-new {
+    flex-direction: column;
+  }
+
+  .btn-complete-payment,
+  .btn-download-ticket,
+  .btn-cancel-booking {
+    width: 100%;
+  }
+}
