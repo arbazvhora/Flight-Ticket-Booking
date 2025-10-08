@@ -4,7 +4,6 @@ import "../AdminStyles/AdminFlight.css";
 
 const AdminFlight = () => {
   const [flights, setFlights] = useState([]);
-  const [filteredFlights, setFilteredFlights] = useState([]);
   const [airports, setAirports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -13,14 +12,25 @@ const AdminFlight = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Pagination state
+  // Backend Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(10);
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalFlights: 0,
+    limit: 10,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
 
-  // Search state
+  // Search and Filter state
   const [searchTerm, setSearchTerm] = useState("");
   const [filterAirline, setFilterAirline] = useState("");
   const [filterDepartureCity, setFilterDepartureCity] = useState("");
+
+  // For dropdown options
+  const [uniqueAirlines, setUniqueAirlines] = useState([]);
+  const [uniqueDepartureCities, setUniqueDepartureCities] = useState([]);
 
   const [formData, setFormData] = useState({
     flight_no: "",
@@ -37,42 +47,41 @@ const AdminFlight = () => {
   useEffect(() => {
     loadFlights();
     loadAirports();
+    loadFilterOptions();
   }, []);
 
-  useEffect(() => {
-    // Filter flights based on search term and filters
-    let filtered = flights.filter((flight) => {
-      const search = searchTerm.toLowerCase();
-      const matchesSearch =
-        flight.flight_no?.toLowerCase().includes(search) ||
-        flight.airline_name?.toLowerCase().includes(search) ||
-        flight.departure_city?.toLowerCase().includes(search) ||
-        flight.arrival_city?.toLowerCase().includes(search) ||
-        flight.id?.toString().includes(search);
-
-      const matchesAirline =
-        !filterAirline || flight.airline_name === filterAirline;
-      const matchesDepartureCity =
-        !filterDepartureCity || flight.departure_city === filterDepartureCity;
-
-      return matchesSearch && matchesAirline && matchesDepartureCity;
-    });
-
-    setFilteredFlights(filtered);
-    setCurrentPage(1); // Reset to first page when filtering
-  }, [searchTerm, filterAirline, filterDepartureCity, flights]);
-
-  const loadFlights = async () => {
+  // BACKEND PAGINATION - Load flights from API with filters
+  const loadFlights = async (resetPage = false) => {
     setLoading(true);
+    setError("");
+
     try {
-      const response = await url.get("/flight/get-flights");
+      const page = resetPage ? 1 : currentPage;
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: "10",
+      });
+
+      if (searchTerm) params.append("search", searchTerm);
+      if (filterAirline) params.append("airline", filterAirline);
+      if (filterDepartureCity) params.append("from", filterDepartureCity);
+
+      const response = await url.get(
+        `/flight/get-flights?${params.toString()}`
+      );
+
       setFlights(response.data.flights);
-      setFilteredFlights(response.data.flights);
+      setPagination(response.data.pagination);
+
+      if (resetPage) {
+        setCurrentPage(1);
+      }
     } catch (error) {
       console.error("Error loading flights:", error);
       setError("Failed to load flights");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const loadAirports = async () => {
@@ -84,11 +93,35 @@ const AdminFlight = () => {
     }
   };
 
+  // Load filter options (all flights for dropdowns)
+  const loadFilterOptions = async () => {
+    try {
+      const response = await url.get("/flight/get-flights?limit=1000");
+      const allFlights = response.data.flights;
+
+      const airlines = [
+        ...new Set(allFlights.map((f) => f.airline_name)),
+      ].sort();
+      const cities = [
+        ...new Set(allFlights.map((f) => f.departure_city)),
+      ].sort();
+
+      setUniqueAirlines(airlines);
+      setUniqueDepartureCities(cities);
+    } catch (error) {
+      console.error("Error loading filter options:", error);
+    }
+  };
+
   const handleInputChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
+  };
+
+  const handleSearch = () => {
+    loadFlights(true);
   };
 
   const handleAddFlight = () => {
@@ -159,6 +192,7 @@ const AdminFlight = () => {
       }
 
       loadFlights();
+      loadFilterOptions(); // Refresh filter options
       setShowModal(false);
       setTimeout(() => setSuccess(""), 3000);
     } catch (error) {
@@ -179,6 +213,7 @@ const AdminFlight = () => {
       await url.delete(`/flight/delete/${flightId}`);
       setSuccess("Flight deleted successfully!");
       loadFlights();
+      loadFilterOptions(); // Refresh filter options
       setTimeout(() => setSuccess(""), 3000);
     } catch (error) {
       console.error("Error deleting flight:", error);
@@ -196,30 +231,20 @@ const AdminFlight = () => {
     setSearchTerm("");
     setFilterAirline("");
     setFilterDepartureCity("");
+    setCurrentPage(1);
+    setTimeout(() => loadFlights(true), 100);
   };
 
-  // Get unique airlines and cities for filter dropdowns
-  const uniqueAirlines = [
-    ...new Set(flights.map((f) => f.airline_name)),
-  ].sort();
-  const uniqueDepartureCities = [
-    ...new Set(flights.map((f) => f.departure_city)),
-  ].sort();
-
-  // Pagination calculations
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentFlights = filteredFlights.slice(
-    indexOfFirstItem,
-    indexOfLastItem
-  );
-  const totalPages = Math.ceil(filteredFlights.length / itemsPerPage);
-
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
+  const handlePageChange = (newPage) => {
+    setCurrentPage(newPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => loadFlights(false), 100);
+  };
 
   const getPageNumbers = () => {
     const pages = [];
     const maxVisiblePages = 5;
+    const totalPages = pagination.totalPages;
 
     if (totalPages <= maxVisiblePages) {
       for (let i = 1; i <= totalPages; i++) {
@@ -268,6 +293,7 @@ const AdminFlight = () => {
             placeholder="Search by ID, flight number, airline, or city..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyPress={(e) => e.key === "Enter" && handleSearch()}
             className="search-input"
           />
         </div>
@@ -299,6 +325,14 @@ const AdminFlight = () => {
             ))}
           </select>
 
+          <button
+            onClick={handleSearch}
+            className="btn-search"
+            disabled={loading}
+          >
+            🔍 Search
+          </button>
+
           {hasActiveFilters && (
             <button onClick={clearAllFilters} className="clear-filters-btn">
               Clear All Filters
@@ -307,13 +341,15 @@ const AdminFlight = () => {
         </div>
       </div>
 
-      {/* Results Info */}
-      <div className="results-info">
-        Showing {filteredFlights.length > 0 ? indexOfFirstItem + 1 : 0} -{" "}
-        {Math.min(indexOfLastItem, filteredFlights.length)} of{" "}
-        {filteredFlights.length} flights
-        {hasActiveFilters && ` (filtered from ${flights.length} total)`}
-      </div>
+      {/* Pagination Info */}
+      {pagination.totalFlights > 0 && (
+        <div className="results-info">
+          Showing {(currentPage - 1) * 10 + 1} -{" "}
+          {Math.min(currentPage * 10, pagination.totalFlights)} of{" "}
+          {pagination.totalFlights} flights
+          {hasActiveFilters && " (filtered)"}
+        </div>
+      )}
 
       {loading && !showModal ? (
         <div className="loading-message">Loading flights...</div>
@@ -337,8 +373,8 @@ const AdminFlight = () => {
                 </tr>
               </thead>
               <tbody>
-                {currentFlights.length > 0 ? (
-                  currentFlights.map((flight) => (
+                {flights.length > 0 ? (
+                  flights.map((flight) => (
                     <tr key={flight.id}>
                       <td>{flight.id}</td>
                       <td>{flight.flight_no}</td>
@@ -379,13 +415,15 @@ const AdminFlight = () => {
             </table>
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
+          {/* Backend Pagination Controls */}
+          {pagination.totalPages > 1 && (
             <div className="pagination">
               <button
-                onClick={() => paginate(currentPage - 1)}
-                disabled={currentPage === 1}
-                className={`page-btn ${currentPage === 1 ? "disabled" : ""}`}
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={!pagination.hasPreviousPage || loading}
+                className={`page-btn ${
+                  !pagination.hasPreviousPage ? "disabled" : ""
+                }`}
               >
                 Previous
               </button>
@@ -393,21 +431,23 @@ const AdminFlight = () => {
               {getPageNumbers().map((page, index) => (
                 <button
                   key={index}
-                  onClick={() => typeof page === "number" && paginate(page)}
+                  onClick={() =>
+                    typeof page === "number" && handlePageChange(page)
+                  }
                   className={`page-btn ${
                     page === currentPage ? "active" : ""
                   } ${page === "..." ? "ellipsis" : ""}`}
-                  disabled={page === "..."}
+                  disabled={page === "..." || loading}
                 >
                   {page}
                 </button>
               ))}
 
               <button
-                onClick={() => paginate(currentPage + 1)}
-                disabled={currentPage === totalPages}
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={!pagination.hasNextPage || loading}
                 className={`page-btn ${
-                  currentPage === totalPages ? "disabled" : ""
+                  !pagination.hasNextPage ? "disabled" : ""
                 }`}
               >
                 Next

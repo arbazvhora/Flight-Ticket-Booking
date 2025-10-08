@@ -3,9 +3,7 @@ import React, { useEffect, useState } from "react";
 import "../AdminStyles/AdminBooking.css";
 
 const AdminBookings = () => {
-  const [bookings, setBookings] = useState([]);
   const [flights, setFlights] = useState([]);
-  const [filteredFlights, setFilteredFlights] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -16,9 +14,16 @@ const AdminBookings = () => {
   const [filterStatus, setFilterStatus] = useState("");
   const [filterDate, setFilterDate] = useState("");
 
-  // Pagination
+  // Backend Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(10);
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalBookings: 0,
+    limit: 10,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
 
   // Cancellation modal
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -34,43 +39,47 @@ const AdminBookings = () => {
     loadAllBookings();
   }, []);
 
-  useEffect(() => {
-    groupBookingsByFlight();
-  }, [bookings]);
-
-  useEffect(() => {
-    filterFlights();
-  }, [searchTerm, filterStatus, filterDate, flights]);
-
-  const loadAllBookings = async () => {
+  // BACKEND PAGINATION - Load bookings from API with filters
+  const loadAllBookings = async (resetPage = false) => {
     setLoading(true);
     setError("");
+
     try {
-      const response = await url.get("/booking/admin/all");
-      setBookings(response.data.bookings);
+      const page = resetPage ? 1 : currentPage;
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: "10",
+      });
+
+      if (searchTerm) params.append("search", searchTerm);
+      if (filterStatus) params.append("status", filterStatus);
+      if (filterDate) params.append("date", filterDate);
+
+      const response = await url.get(`/booking/admin/all?${params.toString()}`);
+
+      // Group bookings by flight
+      const groupedFlights = groupBookingsByFlight(response.data.bookings);
+      setFlights(groupedFlights);
+      setPagination(response.data.pagination);
+
+      if (resetPage) {
+        setCurrentPage(1);
+      }
     } catch (error) {
       console.error("Error loading bookings:", error);
       setError("Failed to load bookings");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  const groupBookingsByFlight = () => {
+  const groupBookingsByFlight = (bookings) => {
     const flightMap = {};
-    const now = new Date();
 
     bookings.forEach((booking) => {
       const flightNo = booking.flight?.flight_no || "UNKNOWN";
       const flightId = booking.flight?.flight_id || "unknown";
       const key = `${flightNo}_${flightId}`;
-
-      // Skip flights with past departure dates
-      if (booking.flight?.dept_time) {
-        const deptDate = new Date(booking.flight.dept_time);
-        if (deptDate < now) {
-          return; // Skip this booking
-        }
-      }
 
       if (!flightMap[key]) {
         flightMap[key] = {
@@ -99,7 +108,6 @@ const AdminBookings = () => {
       flightMap[key].bookings.push(booking);
       flightMap[key].total_passengers += booking.passenger_count || 0;
 
-      // Only add to revenue if booking is not cancelled
       if (booking.status !== "cancelled") {
         flightMap[key].total_revenue += parseFloat(booking.total_price) || 0;
       }
@@ -108,44 +116,19 @@ const AdminBookings = () => {
         (flightMap[key].statuses[booking.status] || 0) + 1;
     });
 
-    const flightsArray = Object.values(flightMap);
-    setFlights(flightsArray);
-    setFilteredFlights(flightsArray);
+    return Object.values(flightMap);
   };
 
-  const filterFlights = () => {
-    let filtered = flights.filter((flight) => {
-      const search = searchTerm.toLowerCase();
-      const matchesSearch =
-        flight.flight_no?.toLowerCase().includes(search) ||
-        flight.airline_name?.toLowerCase().includes(search) ||
-        flight.departure_city?.toLowerCase().includes(search) ||
-        flight.arrival_city?.toLowerCase().includes(search) ||
-        flight.bookings.some(
-          (b) =>
-            b.pnr_number?.toLowerCase().includes(search) ||
-            b.user?.email?.toLowerCase().includes(search) ||
-            b.user?.full_name?.toLowerCase().includes(search)
-        );
-
-      const matchesStatus =
-        !filterStatus || flight.bookings.some((b) => b.status === filterStatus);
-
-      const matchesDate =
-        !filterDate ||
-        new Date(flight.dept_time).toISOString().split("T")[0] === filterDate;
-
-      return matchesSearch && matchesStatus && matchesDate;
-    });
-
-    setFilteredFlights(filtered);
-    setCurrentPage(1);
+  const handleSearch = () => {
+    loadAllBookings(true);
   };
 
   const clearFilters = () => {
     setSearchTerm("");
     setFilterStatus("");
     setFilterDate("");
+    setCurrentPage(1);
+    setTimeout(() => loadAllBookings(true), 100);
   };
 
   const toggleExpand = (flightKey) => {
@@ -225,7 +208,6 @@ const AdminBookings = () => {
     setSuccess("");
 
     try {
-      // Cancel all non-cancelled bookings for this flight
       const bookingsToCancel = flightToCancel.bookings.filter(
         (b) => b.status !== "cancelled"
       );
@@ -291,22 +273,18 @@ const AdminBookings = () => {
     return `${hours}h ${minutes}m`;
   };
 
-  // Pagination
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentFlights = filteredFlights.slice(
-    indexOfFirstItem,
-    indexOfLastItem
-  );
-  const totalPages = Math.ceil(filteredFlights.length / itemsPerPage);
-
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
+  const handlePageChange = (newPage) => {
+    setCurrentPage(newPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => loadAllBookings(false), 100);
+  };
 
   const getPageNumbers = () => {
     const pages = [];
-    const maxVisiblePages = 5;
+    const maxVisible = 5;
+    const totalPages = pagination.totalPages;
 
-    if (totalPages <= maxVisiblePages) {
+    if (totalPages <= maxVisible) {
       for (let i = 1; i <= totalPages; i++) {
         pages.push(i);
       }
@@ -336,7 +314,7 @@ const AdminBookings = () => {
       <div className="admin-bookings-header">
         <h2>Flight Booking Management</h2>
         <button
-          onClick={loadAllBookings}
+          onClick={() => loadAllBookings(true)}
           className="btn-refresh"
           disabled={loading}
         >
@@ -355,6 +333,7 @@ const AdminBookings = () => {
             placeholder="Search by Flight Number, Airline, City, PNR, User..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyPress={(e) => e.key === "Enter" && handleSearch()}
             className="search-input"
           />
         </div>
@@ -380,6 +359,14 @@ const AdminBookings = () => {
             placeholder="Filter by departure date"
           />
 
+          <button
+            onClick={handleSearch}
+            className="btn-search"
+            disabled={loading}
+          >
+            🔍 Search
+          </button>
+
           {(searchTerm || filterStatus || filterDate) && (
             <button onClick={clearFilters} className="clear-filters-btn">
               Clear Filters
@@ -388,18 +375,19 @@ const AdminBookings = () => {
         </div>
       </div>
 
-      {/* Results Info */}
-      <div className="results-info">
-        Showing {filteredFlights.length > 0 ? indexOfFirstItem + 1 : 0} -{" "}
-        {Math.min(indexOfLastItem, filteredFlights.length)} of{" "}
-        {filteredFlights.length} flights
-        {(searchTerm || filterStatus || filterDate) &&
-          ` (filtered from ${flights.length} total)`}
-      </div>
+      {/* Pagination Info */}
+      {pagination.totalBookings > 0 && (
+        <div className="results-info">
+          Showing {(currentPage - 1) * 10 + 1} -{" "}
+          {Math.min(currentPage * 10, pagination.totalBookings)} of{" "}
+          {pagination.totalBookings} bookings
+          {(searchTerm || filterStatus || filterDate) && " (filtered)"}
+        </div>
+      )}
 
       {loading && !showCancelModal && !showCancelFlightModal ? (
         <div className="loading-message">Loading bookings...</div>
-      ) : currentFlights.length === 0 ? (
+      ) : flights.length === 0 ? (
         <div className="no-results">
           {searchTerm || filterStatus || filterDate
             ? "No flights found matching your filters"
@@ -425,7 +413,7 @@ const AdminBookings = () => {
                 </tr>
               </thead>
               <tbody>
-                {currentFlights.map((flight) => {
+                {flights.map((flight) => {
                   const flightKey = `${flight.flight_no}_${flight.flight_id}`;
                   return (
                     <React.Fragment key={flightKey}>
@@ -775,12 +763,15 @@ const AdminBookings = () => {
             </table>
           </div>
 
-          {totalPages > 1 && (
+          {/* Backend Pagination Controls */}
+          {pagination.totalPages > 1 && (
             <div className="pagination">
               <button
-                onClick={() => paginate(currentPage - 1)}
-                disabled={currentPage === 1}
-                className={`page-btn ${currentPage === 1 ? "disabled" : ""}`}
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={!pagination.hasPreviousPage || loading}
+                className={`page-btn ${
+                  !pagination.hasPreviousPage ? "disabled" : ""
+                }`}
               >
                 Previous
               </button>
@@ -788,21 +779,23 @@ const AdminBookings = () => {
               {getPageNumbers().map((page, index) => (
                 <button
                   key={index}
-                  onClick={() => typeof page === "number" && paginate(page)}
+                  onClick={() =>
+                    typeof page === "number" && handlePageChange(page)
+                  }
                   className={`page-btn ${
                     page === currentPage ? "active" : ""
                   } ${page === "..." ? "ellipsis" : ""}`}
-                  disabled={page === "..."}
+                  disabled={page === "..." || loading}
                 >
                   {page}
                 </button>
               ))}
 
               <button
-                onClick={() => paginate(currentPage + 1)}
-                disabled={currentPage === totalPages}
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={!pagination.hasNextPage || loading}
                 className={`page-btn ${
-                  currentPage === totalPages ? "disabled" : ""
+                  !pagination.hasNextPage ? "disabled" : ""
                 }`}
               >
                 Next

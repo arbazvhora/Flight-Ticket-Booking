@@ -2,11 +2,10 @@ import url from "../API/axiosClient";
 import React, { useEffect, useState } from "react";
 import "../../Styles/Flight.css";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Search } from "lucide-react";
 import { getUserId } from "../../Utils/AuthUtils";
 import { formatDateTime } from "../../Utils/DateUtils";
 import BookingStateManager from "../../Utils/BookingStateManager";
-import { useAuth } from "../Components/Auth/AuthContext";
+
 const FlightPage = () => {
   const [flights, setFlights] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -14,7 +13,6 @@ const FlightPage = () => {
   const [searchTo, setSearchTo] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [searchLoading, setSearchLoading] = useState(false);
   const [sortBy, setSortBy] = useState("price");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -28,15 +26,19 @@ const FlightPage = () => {
   const [hasSearched, setHasSearched] = useState(false);
   const [showPassengers, setShowPassengers] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalFlights: 0,
+    limit: 10,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
 
   const navigate = useNavigate();
   const location = useLocation();
+  const passengerRef = React.useRef(null);
 
-  // if roles="admin" then he cant not book flights
-
-  
-  // Indian cities matching your database airports
   const indianCities = [
     "Delhi",
     "Mumbai",
@@ -79,20 +81,20 @@ const FlightPage = () => {
     "Tirupati",
     "Vijayawada",
   ];
+
   useEffect(() => {
     window.scrollTo(0, 0);
-  });
-
-  useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setDepartureDate(today);
   }, []);
 
   useEffect(() => {
-    loadFlights();
-    setHasSearched(true);
+    setDepartureDate("");
   }, []);
-  const passengerRef = React.useRef(null);
+
+  // Remove automatic load on mount
+  // useEffect(() => {
+  //   loadFlights();
+  //   setHasSearched(true);
+  // }, []);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -110,7 +112,7 @@ const FlightPage = () => {
 
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showPassengers]);
-  // Handle location state for search parameters
+
   useEffect(() => {
     if (location.state) {
       const {
@@ -135,6 +137,8 @@ const FlightPage = () => {
 
       if (toCity || fromCity) {
         setHasSearched(true);
+        // Auto-trigger search if location state exists
+        setTimeout(() => loadFlights(true), 100);
         window.history.replaceState({}, document.title);
       }
     }
@@ -142,38 +146,48 @@ const FlightPage = () => {
 
   const getTotalPassengers = () => adults + children + infants;
 
-  const loadFlights = async () => {
+  // BACKEND PAGINATION - Load flights from API with filters
+  const loadFlights = async (resetPage = false) => {
     setLoading(true);
     setError("");
+
     try {
-      const response = await url.get("/flight/get-flights");
+      const page = resetPage ? 1 : currentPage;
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: "10",
+        sort_by: sortBy,
+      });
+
+      // Only add filters if they have values
+      if (searchFrom && searchFrom.trim()) params.append("from", searchFrom);
+      if (searchTo && searchTo.trim()) params.append("to", searchTo);
+
+      // IMPORTANT: Only add departure_date if user actually selected one
+      if (departureDate && departureDate.trim()) {
+        params.append("departure_date", departureDate);
+      }
+
+      if (minPrice && minPrice.trim()) params.append("min_price", minPrice);
+      if (maxPrice && maxPrice.trim()) params.append("max_price", maxPrice);
+
+      const response = await url.get(
+        `/flight/get-flights?${params.toString()}`
+      );
+
       setFlights(response.data.flights);
+      setPagination(response.data.pagination);
+
+      if (resetPage) {
+        setCurrentPage(1);
+      }
     } catch (error) {
       console.error("Error loading flights:", error);
       setError(error.response?.data?.msg || "Error loading flights");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
-
-  const sortFlights = (flights, sortType) => {
-    return [...flights].sort((a, b) => {
-      switch (sortType) {
-        case "price":
-          return a.price - b.price;
-        case "departure":
-          return new Date(a.dept_time) - new Date(b.dept_time);
-        case "arrival":
-          return new Date(a.arrv_time) - new Date(b.arrv_time);
-        case "duration":
-          const getDuration = (flight) =>
-            new Date(flight.arrv_time) - new Date(flight.dept_time);
-          return getDuration(a) - getDuration(b);
-        default:
-          return 0;
-      }
-    });
-  };
-
   const getFareMultiplier = (passengerType) => {
     switch (passengerType) {
       case "adult":
@@ -213,10 +227,9 @@ const FlightPage = () => {
       navigate("/login");
       return;
     }
+
     if (userId.roles === "admin") {
       setError("You are not authorized to book flights");
-      console.log(userId.roles);
-
       navigate("/login");
       return;
     }
@@ -266,12 +279,12 @@ const FlightPage = () => {
       });
 
       setSuccess("Outbound flight selected! Now select your return flight.");
-
       setDepartureDate(returnDate);
       const tempFrom = searchFrom;
       setSearchFrom(searchTo);
       setSearchTo(tempFrom);
       BookingStateManager.updateBookingStage("selecting-return");
+      loadFlights(true);
       return;
     }
 
@@ -349,103 +362,26 @@ const FlightPage = () => {
     }
   };
 
-  const isValidFlight = (flight) => {
-    if (!flight.dept_time) return false;
-
-    const now = new Date();
-    const flightDate = new Date(flight.dept_time);
-
-    now.setHours(0, 0, 0, 0);
-    const flightLocalDate = new Date(flightDate.toLocaleString());
-    flightLocalDate.setHours(0, 0, 0, 0);
-
-    return flightLocalDate >= now;
-  };
-
-  const isFlightOnDate = (flight, selectedDate) => {
-    if (!selectedDate) return true;
-    if (!flight.dept_time) return false;
-
-    try {
-      const flightDate = new Date(flight.dept_time);
-      const flightLocalDate = new Date(flightDate.toLocaleString());
-      const flightDateStr = flightLocalDate.toISOString().split("T")[0];
-      const selectedDateStr = selectedDate;
-
-      return flightDateStr === selectedDateStr;
-    } catch (error) {
-      console.error("Date comparison error:", error, flight.dept_time);
-      return false;
-    }
-  };
-
-  const filteredFlights = (() => {
-    let filtered = flights.filter((flight) => {
-      const isValid = isValidFlight(flight);
-      const isReturnMode =
-        BookingStateManager.getBookingStage() === "selecting-return";
-
-      const matchesFrom =
-        !searchFrom ||
-        (isReturnMode
-          ? flight.departure_city?.toLowerCase().trim() ===
-            searchTo.toLowerCase().trim()
-          : flight.departure_city?.toLowerCase().trim() ===
-            searchFrom.toLowerCase().trim());
-
-      const matchesTo =
-        !searchTo ||
-        (isReturnMode
-          ? flight.arrival_city?.toLowerCase().trim() ===
-            searchFrom.toLowerCase().trim()
-          : flight.arrival_city?.toLowerCase().trim() ===
-            searchTo.toLowerCase().trim());
-
-      const flightPrice = Number(flight.price);
-      const minPriceNum = minPrice ? Number(minPrice) : null;
-      const maxPriceNum = maxPrice ? Number(maxPrice) : null;
-
-      const matchesMinPrice = !minPriceNum || flightPrice >= minPriceNum;
-      const matchesMaxPrice = !maxPriceNum || flightPrice <= maxPriceNum;
-
-      // TEMPORARILY COMMENT THIS OUT TO DEBUG
-      // const matchesDate = isFlightOnDate(flight, departureDate);
-
-      return (
-        isValid &&
-        matchesFrom &&
-        matchesTo &&
-        matchesMinPrice &&
-        matchesMaxPrice
-        // && matchesDate  // COMMENTED OUT
-      );
-    });
-
-    console.log("Total flights:", flights.length);
-    console.log("Filtered flights:", filtered.length);
-
-    return sortFlights(filtered, sortBy);
-  })();
-
-  const totalPages = Math.ceil(filteredFlights.length / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = startIndex + pageSize;
-  const currentFlights = filteredFlights.slice(startIndex, endIndex);
-
   const handleSearch = () => {
     setHasSearched(true);
-    setSearchLoading(true);
-    setCurrentPage(1);
     setShowPassengers(false);
-    setTimeout(() => setSearchLoading(false), 300);
+    loadFlights(true);
+  };
+
+  const handleViewAllFlights = () => {
+    setHasSearched(true);
+    setSearchFrom("");
+    setSearchTo("");
+    setMinPrice("");
+    setMaxPrice("");
+    loadFlights(true);
   };
 
   const clearSearch = () => {
     BookingStateManager.clearBookingFlow();
-
     setSearchFrom("");
     setSearchTo("");
-    setDepartureDate(new Date().toISOString().split("T")[0]);
+    setDepartureDate(""); // Clear the date
     setReturnDate("");
     setTripType("one-way");
     setError("");
@@ -457,9 +393,17 @@ const FlightPage = () => {
     setChildren(0);
     setInfants(0);
     setHasSearched(false);
+    setFlights([]);
     setCurrentPage(1);
+    setPagination({
+      currentPage: 1,
+      totalPages: 1,
+      totalFlights: 0,
+      limit: 10,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    });
   };
-
   const getFlightStatus = (flight) => {
     const now = new Date();
     const deptTime = new Date(flight.dept_time);
@@ -475,10 +419,8 @@ const FlightPage = () => {
     const departure = new Date(flight.dept_time);
     const arrival = new Date(flight.arrv_time);
     const durationMs = arrival - departure;
-
     const hours = Math.floor(durationMs / (1000 * 60 * 60));
     const minutes = Math.floor((durationMs % (1000 * 60 * 60)) / (1000 * 60));
-
     return `${hours}h ${minutes}m`;
   };
 
@@ -487,6 +429,20 @@ const FlightPage = () => {
     date.setDate(date.getDate() + daysOffset);
     const dateString = date.toISOString().split("T")[0];
     setDepartureDate(dateString);
+  };
+
+  const handlePageChange = (newPage) => {
+    setCurrentPage(newPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => loadFlights(false), 100);
+  };
+
+  const handleSortChange = (newSortBy) => {
+    setSortBy(newSortBy);
+    setCurrentPage(1);
+    if (hasSearched) {
+      setTimeout(() => loadFlights(true), 100);
+    }
   };
 
   const styles = {
@@ -652,8 +608,22 @@ const FlightPage = () => {
       justifyContent: "center",
       gap: "8px",
     },
-    searchButtonIcon: {
-      fontSize: "18px",
+    viewAllButton: {
+      flex: 1,
+      background: "linear-gradient(135deg, #2563eb, #3b82f6)",
+      color: "white",
+      fontWeight: "bold",
+      padding: "18px 40px",
+      borderRadius: "12px",
+      border: "none",
+      fontSize: "16px",
+      cursor: "pointer",
+      transition: "all 0.3s",
+      boxShadow: "0 8px 16px rgba(37, 99, 235, 0.2)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "8px",
     },
     clearButton: {
       padding: "18px 32px",
@@ -681,39 +651,20 @@ const FlightPage = () => {
             transform: translateY(0);
           }
         }
-
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-20px); }
-        }
-
-        @keyframes pulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.05); }
-        }
-
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateX(-30px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
       `}</style>
 
       <div className="flight-card">
         <div className="flight-header">
-          <h2 className="flight-title">Available Flights</h2>
-          <button
-            onClick={loadFlights}
-            disabled={loading}
-            className="btn-refresh"
-          >
-            {loading ? "Refreshing..." : "Refresh"}
-          </button>
+          <h2 className="flight-title">Search Flights</h2>
+          {hasSearched && (
+            <button
+              onClick={() => loadFlights(false)}
+              disabled={loading}
+              className="btn-refresh"
+            >
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+          )}
         </div>
 
         {error && <div className="error-message">{error}</div>}
@@ -767,7 +718,6 @@ const FlightPage = () => {
         )}
 
         <div style={styles.searchCard}>
-          {/* Trip Type */}
           <div style={styles.tripTypeContainer}>
             <button
               onClick={() => setTripType("one-way")}
@@ -801,7 +751,6 @@ const FlightPage = () => {
             </button>
           </div>
 
-          {/* Search Inputs */}
           <div style={styles.inputGrid}>
             <div style={styles.inputWrapper}>
               <label style={styles.inputLabel}>From</label>
@@ -1013,7 +962,7 @@ const FlightPage = () => {
                 <span style={styles.inputIcon}>↕️</span>
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+                  onChange={(e) => handleSortChange(e.target.value)}
                   style={styles.input}
                   disabled={bookingLoading}
                 >
@@ -1026,12 +975,11 @@ const FlightPage = () => {
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div style={styles.buttonContainer}>
             <button
               onClick={handleSearch}
               style={styles.searchButton}
-              disabled={searchLoading || bookingLoading}
+              disabled={loading || bookingLoading}
               onMouseEnter={(e) => {
                 e.target.style.transform = "translateY(-2px)";
                 e.target.style.boxShadow = "0 12px 24px rgba(255, 107, 0, 0.3)";
@@ -1042,102 +990,163 @@ const FlightPage = () => {
               }}
             >
               <span style={styles.searchButtonIcon}>🔍</span>
-              {searchLoading ? "Searching..." : "Search Flights"}
+              {loading ? "Searching..." : "Search Flights"}
             </button>
             <button
-              onClick={clearSearch}
-              style={styles.clearButton}
-              disabled={bookingLoading}
-              onMouseEnter={(e) => (e.target.style.background = "#e5e7eb")}
-              onMouseLeave={(e) => (e.target.style.background = "#f3f4f6")}
+              onClick={handleViewAllFlights}
+              style={styles.viewAllButton}
+              disabled={loading || bookingLoading}
+              onMouseEnter={(e) => {
+                e.target.style.transform = "translateY(-2px)";
+                e.target.style.boxShadow = "0 12px 24px rgba(37, 99, 235, 0.3)";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.transform = "translateY(0)";
+                e.target.style.boxShadow = "0 8px 16px rgba(37, 99, 235, 0.2)";
+              }}
             >
-              Clear All
+              <span style={styles.searchButtonIcon}>✈️</span>
+              {loading ? "Loading..." : "View All Flights"}
             </button>
+            {hasSearched && (
+              <button
+                onClick={clearSearch}
+                style={styles.clearButton}
+                disabled={bookingLoading}
+                onMouseEnter={(e) => (e.target.style.background = "#e5e7eb")}
+                onMouseLeave={(e) => (e.target.style.background = "#f3f4f6")}
+              >
+                Clear All
+              </button>
+            )}
           </div>
         </div>
-        <div className="quick-filters">
-          <button
-            onClick={() => {
-              setMinPrice("");
-              setMaxPrice("5000");
+
+        {hasSearched && (
+          <>
+            <div className="quick-filters">
+              <button
+                onClick={() => {
+                  setMinPrice("");
+                  setMaxPrice("5000");
+                  loadFlights(true);
+                }}
+                className="filter-btn"
+                disabled={bookingLoading}
+              >
+                Under ₹5,000
+              </button>
+              <button
+                onClick={() => {
+                  setMinPrice("5000");
+                  setMaxPrice("10000");
+                  loadFlights(true);
+                }}
+                className="filter-btn"
+                disabled={bookingLoading}
+              >
+                ₹5,000 - ₹10,000
+              </button>
+              <button
+                onClick={() => {
+                  setMinPrice("10000");
+                  setMaxPrice("20000");
+                  loadFlights(true);
+                }}
+                className="filter-btn"
+                disabled={bookingLoading}
+              >
+                ₹10,000 - ₹20,000
+              </button>
+              <button
+                onClick={() => {
+                  setMinPrice("20000");
+                  setMaxPrice("");
+                  loadFlights(true);
+                }}
+                className="filter-btn"
+                disabled={bookingLoading}
+              >
+                Above ₹20,000
+              </button>
+            </div>
+
+            <div className="date-filters">
+              <span className="date-filter-label">Quick Dates:</span>
+              <button
+                onClick={() => {
+                  setDateHelper(0);
+                  loadFlights(true);
+                }}
+                className="date-filter-btn"
+                disabled={bookingLoading}
+              >
+                Today
+              </button>
+              <button
+                onClick={() => {
+                  setDateHelper(1);
+                  loadFlights(true);
+                }}
+                className="date-filter-btn"
+                disabled={bookingLoading}
+              >
+                Tomorrow
+              </button>
+              <button
+                onClick={() => {
+                  setDateHelper(7);
+                  loadFlights(true);
+                }}
+                className="date-filter-btn"
+                disabled={bookingLoading}
+              >
+                Next Week
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* Pagination Info */}
+        {hasSearched && pagination.totalFlights > 0 && (
+          <div
+            style={{
+              padding: "15px 20px",
+              background: "#f9fafb",
+              borderRadius: "8px",
+              marginBottom: "20px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
             }}
-            className="filter-btn"
-            disabled={bookingLoading}
           >
-            Under ₹5,000
-          </button>
-          <button
-            onClick={() => {
-              setMinPrice("5000");
-              setMaxPrice("10000");
-            }}
-            className="filter-btn"
-            disabled={bookingLoading}
-          >
-            ₹5,000 - ₹10,000
-          </button>
-          <button
-            onClick={() => {
-              setMinPrice("10000");
-              setMaxPrice("20000");
-            }}
-            className="filter-btn"
-            disabled={bookingLoading}
-          >
-            ₹10,000 - ₹20,000
-          </button>
-          <button
-            onClick={() => {
-              setMinPrice("20000");
-              setMaxPrice("");
-            }}
-            className="filter-btn"
-            disabled={bookingLoading}
-          >
-            Above ₹20,000
-          </button>
-        </div>
-        <div className="date-filters">
-          <span className="date-filter-label">Quick Dates:</span>
-          <button
-            onClick={() => setDateHelper(0)}
-            className="date-filter-btn"
-            disabled={bookingLoading}
-          >
-            Today
-          </button>
-          <button
-            onClick={() => setDateHelper(1)}
-            className="date-filter-btn"
-            disabled={bookingLoading}
-          >
-            Tomorrow
-          </button>
-          <button
-            onClick={() => setDateHelper(7)}
-            className="date-filter-btn"
-            disabled={bookingLoading}
-          >
-            Next Week
-          </button>
-        </div>
+            <div style={{ fontSize: "14px", color: "#6b7280" }}>
+              Showing <strong>{(currentPage - 1) * 10 + 1}</strong> to{" "}
+              <strong>
+                {Math.min(currentPage * 10, pagination.totalFlights)}
+              </strong>{" "}
+              of <strong>{pagination.totalFlights}</strong> flights
+            </div>
+            <div style={{ fontSize: "14px", color: "#6b7280" }}>
+              Page <strong>{currentPage}</strong> of{" "}
+              <strong>{pagination.totalPages}</strong>
+            </div>
+          </div>
+        )}
+
         {hasSearched &&
           (loading ? (
             <div className="loading-message">Loading flights...</div>
-          ) : filteredFlights.length === 0 && flights.length > 0 ? (
+          ) : flights.length === 0 ? (
             <div className="no-results">
               No flights found matching your search criteria.
               <button onClick={clearSearch} className="clear-results-btn">
                 Clear search
               </button>
             </div>
-          ) : filteredFlights.length === 0 ? (
-            <div className="no-results">
-              No flights available. Please check back later.
-            </div>
           ) : (
             <div className="flight-list">
-              {currentFlights.map((flight, index) => (
+              {flights.map((flight, index) => (
                 <div
                   key={flight.id}
                   className="flight-item"
@@ -1248,26 +1257,93 @@ const FlightPage = () => {
                   </div>
                 </div>
               ))}
-              {filteredFlights.length > pageSize && (
+
+              {/* Backend Pagination Controls */}
+              {pagination.totalPages > 1 && (
                 <div className="pagination">
                   <button
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((prev) => prev - 1)}
+                    disabled={!pagination.hasPreviousPage || loading}
+                    onClick={() => handlePageChange(currentPage - 1)}
                   >
                     Previous
                   </button>
-                  {Array.from({ length: totalPages }, (_, i) => (
-                    <button
-                      key={i + 1}
-                      onClick={() => setCurrentPage(i + 1)}
-                      className={currentPage === i + 1 ? "active" : ""}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
+
+                  {/* Page Numbers */}
+                  {(() => {
+                    const pages = [];
+                    const maxVisible = 5;
+                    let startPage = Math.max(
+                      1,
+                      currentPage - Math.floor(maxVisible / 2)
+                    );
+                    let endPage = Math.min(
+                      pagination.totalPages,
+                      startPage + maxVisible - 1
+                    );
+
+                    if (endPage - startPage < maxVisible - 1) {
+                      startPage = Math.max(1, endPage - maxVisible + 1);
+                    }
+
+                    if (startPage > 1) {
+                      pages.push(
+                        <button
+                          key={1}
+                          onClick={() => handlePageChange(1)}
+                          disabled={loading}
+                        >
+                          1
+                        </button>
+                      );
+                      if (startPage > 2) {
+                        pages.push(
+                          <span key="ellipsis1" style={{ padding: "0 10px" }}>
+                            ...
+                          </span>
+                        );
+                      }
+                    }
+
+                    for (let i = startPage; i <= endPage; i++) {
+                      pages.push(
+                        <button
+                          key={i}
+                          onClick={() => handlePageChange(i)}
+                          className={currentPage === i ? "active" : ""}
+                          disabled={loading}
+                        >
+                          {i}
+                        </button>
+                      );
+                    }
+
+                    if (endPage < pagination.totalPages) {
+                      if (endPage < pagination.totalPages - 1) {
+                        pages.push(
+                          <span key="ellipsis2" style={{ padding: "0 10px" }}>
+                            ...
+                          </span>
+                        );
+                      }
+                      pages.push(
+                        <button
+                          key={pagination.totalPages}
+                          onClick={() =>
+                            handlePageChange(pagination.totalPages)
+                          }
+                          disabled={loading}
+                        >
+                          {pagination.totalPages}
+                        </button>
+                      );
+                    }
+
+                    return pages;
+                  })()}
+
                   <button
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((prev) => prev + 1)}
+                    disabled={!pagination.hasNextPage || loading}
+                    onClick={() => handlePageChange(currentPage + 1)}
                   >
                     Next
                   </button>

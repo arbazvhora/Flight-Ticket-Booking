@@ -4,7 +4,6 @@ import "../AdminStyles/AdminAirport.css";
 
 const AdminAirport = () => {
   const [airports, setAirports] = useState([]);
-  const [filteredAirports, setFilteredAirports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -15,9 +14,12 @@ const AdminAirport = () => {
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalAirports, setTotalAirports] = useState(0);
 
   // Search state
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [formData, setFormData] = useState({
     airport_name: "",
@@ -26,32 +28,35 @@ const AdminAirport = () => {
     country: "",
   });
 
+  // Debounce search term
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+      setCurrentPage(1); // Reset to first page on new search
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Load airports when page or search changes
   useEffect(() => {
     loadAirports();
-  }, []);
-
-  useEffect(() => {
-    // Filter airports based on search term
-    const filtered = airports.filter((airport) => {
-      const search = searchTerm.toLowerCase();
-      return (
-        airport.airport_name?.toLowerCase().includes(search) ||
-        airport.airport_code?.toLowerCase().includes(search) ||
-        airport.city?.toLowerCase().includes(search) ||
-        airport.country?.toLowerCase().includes(search) ||
-        airport.id?.toString().includes(search)
-      );
-    });
-    setFilteredAirports(filtered);
-    setCurrentPage(1); // Reset to first page when searching
-  }, [searchTerm, airports]);
+  }, [currentPage, debouncedSearch]);
 
   const loadAirports = async () => {
     setLoading(true);
     try {
-      const response = await url.get("/airport/get-airports");
+      const response = await url.get("/airport/get-airports", {
+        params: {
+          page: currentPage,
+          limit: itemsPerPage,
+          search: debouncedSearch,
+        },
+      });
+
       setAirports(response.data.airports);
-      setFilteredAirports(response.data.airports);
+      setTotalPages(response.data.pagination.totalPages);
+      setTotalAirports(response.data.pagination.totalAirports);
     } catch (error) {
       console.error("Error loading airports:", error);
       setError("Failed to load airports");
@@ -138,16 +143,11 @@ const AdminAirport = () => {
     setLoading(false);
   };
 
-  // Pagination calculations
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentAirports = filteredAirports.slice(
-    indexOfFirstItem,
-    indexOfLastItem
-  );
-  const totalPages = Math.ceil(filteredAirports.length / itemsPerPage);
-
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
+  const paginate = (pageNumber) => {
+    if (pageNumber >= 1 && pageNumber <= totalPages) {
+      setCurrentPage(pageNumber);
+    }
+  };
 
   const getPageNumbers = () => {
     const pages = [];
@@ -177,6 +177,13 @@ const AdminAirport = () => {
 
     return pages;
   };
+
+  // Calculate display range
+  const indexOfFirstItem = (currentPage - 1) * itemsPerPage;
+  const indexOfLastItem = Math.min(
+    indexOfFirstItem + itemsPerPage,
+    totalAirports
+  );
 
   return (
     <div className="admin-airport-container">
@@ -211,9 +218,8 @@ const AdminAirport = () => {
 
       {/* Results Info */}
       <div className="results-info">
-        Showing {filteredAirports.length > 0 ? indexOfFirstItem + 1 : 0} -{" "}
-        {Math.min(indexOfLastItem, filteredAirports.length)} of{" "}
-        {filteredAirports.length} airports
+        Showing {totalAirports > 0 ? indexOfFirstItem + 1 : 0} -{" "}
+        {indexOfLastItem} of {totalAirports} airports
       </div>
 
       {loading && !showModal ? (
@@ -233,8 +239,8 @@ const AdminAirport = () => {
                 </tr>
               </thead>
               <tbody>
-                {currentAirports.length > 0 ? (
-                  currentAirports.map((airport) => (
+                {airports.length > 0 ? (
+                  airports.map((airport) => (
                     <tr key={airport.id}>
                       <td>{airport.id}</td>
                       <td>{airport.airport_name}</td>
